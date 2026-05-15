@@ -110,9 +110,15 @@ def _build_session(tools: list, system_prompt: str) -> AgentSession:
         ),
     )
 
-    realtime_model = _google_realtime.RealtimeModel(
+    # 2.5 native-audio models require response_modalities=["AUDIO"] explicitly
+    # and only support a specific set of voices (Aoede, Puck, Charon, Kore, Fenrir, Leda, Orus, Zephyr)
+    _is_native_audio = "native-audio" in model_name or "native_audio" in model_name
+    _native_audio_voices = {"Aoede", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Zephyr"}
+    _effective_voice = voice if not _is_native_audio or voice in _native_audio_voices else "Aoede"
+
+    _model_kwargs: dict = dict(
         model=model_name,
-        voice=voice,
+        voice=_effective_voice,
         api_key=api_key,
         instructions=system_prompt,
         temperature=0.7,
@@ -120,6 +126,10 @@ def _build_session(tools: list, system_prompt: str) -> AgentSession:
         context_window_compression=context_window_compression,
         realtime_input_config=realtime_input_config,
     )
+    if _is_native_audio:
+        _model_kwargs["modalities"] = ["AUDIO"]
+
+    realtime_model = _google_realtime.RealtimeModel(**_model_kwargs)
 
     session = AgentSession(
         llm=realtime_model,
